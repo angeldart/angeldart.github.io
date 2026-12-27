@@ -34,7 +34,7 @@
     .btn:hover { border-color:var(--line-hot); background:var(--orange-soft); transform:translateY(-2px); }
     .btn-primary { background:var(--orange); color:#17110d; border-color:var(--orange); }
     .btn-primary:hover { background:#ff7da3; color:#17110d; box-shadow:0 8px 25px rgba(254,87,139,.22); }
-    .showcase-wrapper { position:relative; width:100%; height:min(900px, calc(100vh - 76px)); min-height:720px; margin-top:76px; overflow:hidden; isolation:isolate; background:radial-gradient(ellipse at 50% 45%,#292b32 0%,#17191e 42%,#101114 78%); border-bottom:1px solid var(--line); }
+    .showcase-wrapper { position:relative; width:100%; height:min(900px, calc(100vh - 76px)); min-height:720px; margin-top:76px; overflow:hidden; isolation:isolate; background:radial-gradient(ellipse at 50% 42%,#3a3f4b 0%,#20232b 44%,#12141a 82%); border-bottom:1px solid var(--line); }
     .showcase-wrapper::before { content:""; position:absolute; inset:0; z-index:0; pointer-events:none; background:radial-gradient(ellipse at center,transparent 25%,rgba(0,0,0,.42) 100%); }
     .showcase-wrapper::after { content:"P O R T F O L I O   /   3 D   V I E W P O R T"; position:absolute; top:25px; left:50%; transform:translateX(-50%); z-index:2; color:rgba(255,255,255,.3); font:10px var(--mono); letter-spacing:.16em; white-space:nowrap; pointer-events:none; }
     #canvas-container { position:absolute; inset:0; width:100%; height:100%; z-index:1; cursor:grab; }
@@ -216,7 +216,7 @@
 
       <div class="hud-card">
         <div class="panel-label">
-          <span data-i18n="modelsInScene">Models in Scene (6)</span>
+          <span data-i18n="modelsInScene">Models in Scene (5)</span>
           <span style="color: var(--blue);">GLTF 2.0</span>
         </div>
         <div class="model-list" id="model-list"></div>
@@ -352,7 +352,7 @@
         navServices:"Pipeline & Services", navAbout:"About", navCommission:"Request a Commission",
         loadingScene:"Initializing 3D Scene...", role:"3D Character & Technical Artist",
         intro:"Production-ready stylized characters, advanced rigging, ARKit blendshapes, and animations optimized for Unreal Engine and Unity.",
-        modelsInScene:"Models in Scene (6)", dropFile:"📂 Drag any .GLB file here or click to browse",
+        modelsInScene:"Models in Scene (5)", dropFile:"📂 Drag any .GLB file here or click to browse",
         controlsHint:"🖱️ Left Click: Rotate &nbsp;|&nbsp; Right Click: Pan &nbsp;|&nbsp; Scroll: Zoom",
         meshStats:"Mesh Statistics", vertices:"Vertices", bones:"Bones", viewportDisplay:"Viewport Display", wireframe:"Wireframe",
         showRig:"Show Rig / Bones", autoRotate:"Auto Rotate", floorGrid:"Floor / Grid", animationClips:"Animation Clips",
@@ -373,7 +373,7 @@
         navServices:"Servicios", navAbout:"Sobre mí", navCommission:"Solicitar presupuesto",
         loadingScene:"Inicializando escena 3D...", role:"Artista 3D de personajes y Technical Artist",
         intro:"Personajes estilizados listos para producción, rigging avanzado, blendshapes ARKit y animaciones optimizadas para Unreal Engine y Unity.",
-        modelsInScene:"Modelos en escena (6)", dropFile:"📂 Arrastra cualquier archivo .GLB aquí o haz clic para buscar",
+        modelsInScene:"Modelos en escena (5)", dropFile:"📂 Arrastra cualquier archivo .GLB aquí o haz clic para buscar",
         controlsHint:"🖱️ Clic izquierdo: Rotar &nbsp;|&nbsp; Clic derecho: Desplazar &nbsp;|&nbsp; Rueda: Zoom",
         meshStats:"Estadísticas de malla", vertices:"Vértices", bones:"Huesos", viewportDisplay:"Visualización del visor", wireframe:"Malla alámbrica",
         showRig:"Mostrar rig / huesos", autoRotate:"Rotación automática", floorGrid:"Suelo / cuadrícula", animationClips:"Clips de animación",
@@ -423,9 +423,10 @@
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     /**
-     * TUS 6 MODELOS SINCRONIZADOS CON LOS NOMBRES EXACTOS DE TU CAPTURA
+     * TUS 5 MODELOS SINCRONIZADOS CON LOS NOMBRES EXACTOS DE TU REPO
      */
     const PORTFOLIO_MODELS = [
       {
@@ -437,11 +438,6 @@
         name: "Yami Witch",
         file: "Yamiwitch.glb",
         tag: "52 ARKit Keys"
-      },
-      {
-        name: "Rumi Lite",
-        file: "rumi_lite.glb",
-        tag: "93 Bones + Keys"
       },
       {
         name: "Buchito",
@@ -475,8 +471,15 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.05;
     container.appendChild(renderer.domElement);
+
+    // Studio IBL (soft global illumination & clean metallic reflections without external HDR)
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.78;
+    pmremGenerator.dispose();
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -487,23 +490,38 @@
     controls.minDistance = 0.6;
     controls.maxDistance = 12;
 
-    // Three-point studio lighting
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.2);
+    // Studio 3-point lighting + soft hemisphere bounce
+    const hemiLight = new THREE.HemisphereLight(0xeaf2ff, 0x5c4d42, 0.95);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffbeb, 2.4);
-    keyLight.position.set(3, 5, 4);
+    // Key light: 3/4 front-right, neutral-warm
+    const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.6);
+    keyLight.position.set(3.2, 4.2, 3.8);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.camera.near = 0.5;
+    keyLight.shadow.camera.far = 15;
+    keyLight.shadow.camera.left = -3;
+    keyLight.shadow.camera.right = 3;
+    keyLight.shadow.camera.top = 3;
+    keyLight.shadow.camera.bottom = -1;
+    keyLight.shadow.bias = -0.0003;
+    keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
 
-    const rimLight1 = new THREE.DirectionalLight(0x326ed0, 1.8);
-    rimLight1.position.set(-4, 3, -3);
+    // Fill light: soft warm wrap on the shadow side
+    const fillLight = new THREE.DirectionalLight(0xffdfc2, 1.1);
+    fillLight.position.set(-3.8, 1.8, 2.6);
+    scene.add(fillLight);
+
+    // Primary rim light: crisp cool blue backlight for silhouette separation
+    const rimLight1 = new THREE.DirectionalLight(0x6cb4ff, 2.8);
+    rimLight1.position.set(-2.5, 3.2, -3.8);
     scene.add(rimLight1);
 
-    const rimLight2 = new THREE.DirectionalLight(0x00eea9, 1.2);
-    rimLight2.position.set(3, 2, -4);
+    // Subtle secondary rim light on the opposite rear edge
+    const rimLight2 = new THREE.DirectionalLight(0x9ad8ff, 1.0);
+    rimLight2.position.set(3.4, 2.2, -3.2);
     scene.add(rimLight2);
 
     // Shadow-catching floor and grid
