@@ -422,6 +422,7 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
     /**
      * TUS 6 MODELOS SINCRONIZADOS CON LOS NOMBRES EXACTOS DE TU CAPTURA
@@ -437,11 +438,11 @@
         file: "Yamiwitch.glb",
         tag: "52 ARKit Keys"
       },
-      *{
+      {
         name: "Rumi Lite",
         file: "rumi_lite.glb",
         tag: "93 Bones + Keys"
-      },*
+      },
       {
         name: "Buchito",
         file: "Buchito.glb",
@@ -527,7 +528,12 @@
     let activeAction = null;
     let isWireframe = false;
     const clock = new THREE.Clock();
+
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+
     const gltfLoader = new GLTFLoader();
+    gltfLoader.setDRACOLoader(dracoLoader);
 
     function clearCurrentModel() {
       if (currentModel) {
@@ -737,7 +743,8 @@
             loaderText.textContent = `${window.portfolioI18n.t('loading')} ${title} (${pct}%)...`;
           }
         },
-        () => {
+        err => {
+          console.error(`Error loading ${url}:`, err);
           loadFallbackShowcase(url);
         }
       );
