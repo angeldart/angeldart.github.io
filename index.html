@@ -228,7 +228,7 @@
 
       <div class="hud-card">
         <div class="panel-label">
-          <span data-i18n="modelsInScene">Models in Scene (5)</span>
+          <span data-i18n="modelsInScene">Models in Scene (7)</span>
           <span style="color: var(--blue);">GLTF 2.0</span>
         </div>
         <div class="model-list" id="model-list"></div>
@@ -384,7 +384,7 @@
         navServices:"Pipeline & Services", navAbout:"About", navCommission:"Request a Commission",
         loadingScene:"Initializing 3D Scene...", role:"3D Character & Technical Artist",
         intro:"Production-ready stylized characters, advanced rigging, ARKit blendshapes, and animations optimized for Unreal Engine and Unity.",
-        modelsInScene:"Models in Scene (5)", dropFile:"📂 Drag any .GLB file here or click to browse",
+        modelsInScene:"Models in Scene (7)", dropFile:"📂 Drag any .GLB file here or click to browse",
         controlsHint:"🖱️ Left Click: Rotate &nbsp;|&nbsp; Right Click: Pan &nbsp;|&nbsp; Scroll: Zoom",
         meshStats:"Mesh Statistics", vertices:"Vertices", bones:"Bones", viewportDisplay:"Viewport Display", wireframe:"Wireframe",
         showRig:"Show Rig / Bones", autoRotate:"Auto Rotate", floorGrid:"Floor / Grid", animationClips:"Animation Clips",
@@ -406,7 +406,7 @@
         navServices:"Servicios", navAbout:"Sobre mí", navCommission:"Solicitar presupuesto",
         loadingScene:"Inicializando escena 3D...", role:"Artista 3D de personajes y Technical Artist",
         intro:"Personajes estilizados listos para producción, rigging avanzado, blendshapes ARKit y animaciones optimizadas para Unreal Engine y Unity.",
-        modelsInScene:"Modelos en escena (5)", dropFile:"📂 Arrastra cualquier archivo .GLB aquí o haz clic para buscar",
+        modelsInScene:"Modelos en escena (7)", dropFile:"📂 Arrastra cualquier archivo .GLB aquí o haz clic para buscar",
         controlsHint:"🖱️ Clic izquierdo: Rotar &nbsp;|&nbsp; Clic derecho: Desplazar &nbsp;|&nbsp; Rueda: Zoom",
         meshStats:"Estadísticas de malla", vertices:"Vértices", bones:"Huesos", viewportDisplay:"Visualización del visor", wireframe:"Malla alámbrica",
         showRig:"Mostrar rig / huesos", autoRotate:"Rotación automática", floorGrid:"Suelo / cuadrícula", animationClips:"Clips de animación",
@@ -460,13 +460,23 @@
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     /**
-     * TUS 5 MODELOS SINCRONIZADOS CON LOS NOMBRES EXACTOS DE TU REPO
+     * TUS 7 MODELOS SINCRONIZADOS CON LOS NOMBRES EXACTOS DE TU REPO
      */
     const PORTFOLIO_MODELS = [
       {
         name: "Wanderer & Bird",
         file: "Wanderer.glb",
         tag: "Rig + 7 Anims"
+      },
+      {
+        name: "Rumi",
+        file: "Rumi.glb",
+        tag: "Rig + Anim + Keys"
+      },
+      {
+        name: "Yahora",
+        file: "Yahora.glb",
+        tag: "Rig + PBR"
       },
       {
         name: "Yami Witch",
