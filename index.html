@@ -436,7 +436,7 @@
       },
       {
         name: "Yami Witch",
-        file: "Yamiwitch.glb",
+        file: "Yamiwitch.glb?v=2",
         tag: "52 ARKit Keys"
       },
       {
@@ -548,7 +548,8 @@
     const clock = new THREE.Clock();
 
     const dracoLoader = new DRACOLoader();
-    dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+    dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
+    dracoLoader.preload();
 
     const gltfLoader = new GLTFLoader();
     gltfLoader.setDRACOLoader(dracoLoader);
@@ -716,7 +717,7 @@
       setTimeout(() => { loaderOverlay.style.display = 'none'; }, 300);
     }
 
-    function loadFallbackShowcase(modelName) {
+    function loadFallbackShowcase(modelName, err) {
       clearCurrentModel();
       const group = new THREE.Group();
       const geo = new THREE.IcosahedronGeometry(0.75, 2);
@@ -734,10 +735,13 @@
       currentModel = group;
       scene.add(group);
 
+      const cleanName = modelName.split('?')[0];
+      const errDetail = err && (err.message || String(err)) ? ` (${err.message || String(err)})` : '';
+
       document.getElementById('stat-tris').textContent = "320";
       document.getElementById('stat-verts').textContent = "162";
       document.getElementById('stat-bones').textContent = "0";
-      document.getElementById('anim-list').innerHTML = `<span style="font-size:0.75rem;color:var(--pink);"><b>${modelName}</b> ${window.portfolioI18n.t('missingModel')}</span>`;
+      document.getElementById('anim-list').innerHTML = `<span style="font-size:0.75rem;color:var(--pink);"><b>${cleanName}</b> ${window.portfolioI18n.t('missingModel')}${errDetail}</span>`;
       document.getElementById('morph-list').innerHTML = `<span style="font-size:0.75rem;color:var(--muted);">${window.portfolioI18n.t('checkRoot')}</span>`;
 
       controls.target.set(0, 1.0, 0);
@@ -763,7 +767,7 @@
         },
         err => {
           console.error(`Error loading ${url}:`, err);
-          loadFallbackShowcase(url);
+          loadFallbackShowcase(url, err);
         }
       );
     }
