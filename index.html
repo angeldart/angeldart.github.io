@@ -168,6 +168,18 @@
     .artist-copy h2 span { color:var(--mint); }
     .artist-meta span:hover { border-color:rgba(50,110,208,.55); }
     .controls-hint { border-color:rgba(50,110,208,.28); }
+    .pbr-inspector { display:none; margin-top:12px; padding-top:11px; border-top:1px solid var(--line); }
+    .pbr-inspector.open { display:block; }
+    .pbr-header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; font:.59rem var(--mono); letter-spacing:.09em; text-transform:uppercase; color:#a2a6af; }
+    .pbr-badge { color:var(--mint); font-weight:600; }
+    .pbr-ticks { display:grid; grid-template-columns:repeat(6,1fr); gap:2px; margin-top:6px; }
+    .pbr-tick { padding:4px 2px; border:0; border-radius:4px; background:transparent; color:#858b96; font:500 .54rem var(--mono); text-align:center; cursor:pointer; transition:.15s ease; }
+    .pbr-tick:hover { color:#fff; background:rgba(255,255,255,.06); }
+    .pbr-tick.active { color:#071b16; background:var(--mint); font-weight:700; }
+    .pbr-wire-row { display:flex; align-items:center; justify-content:space-between; margin-top:9px; font:.58rem var(--mono); color:#9da2ac; }
+    .pbr-wire-pill { padding:4px 8px; border:1px solid var(--line); border-radius:5px; background:rgba(255,255,255,.03); color:#aeb2bb; font:600 .56rem var(--mono); cursor:pointer; transition:.15s; }
+    .pbr-wire-pill:hover { color:#fff; border-color:rgba(255,255,255,.22); }
+    .pbr-wire-pill.active { color:#fff; border-color:var(--blue); background:rgba(50,110,208,.22); }
   </style>
 
   <!-- Import Map oficial de Three.js r170 -->
@@ -260,6 +272,26 @@
           <button class="toggle-btn" id="btn-skeleton" data-i18n="showRig">Show Rig / Bones</button>
           <button class="toggle-btn active" id="btn-autorotate" data-i18n="autoRotate">Auto Rotate</button>
           <button class="toggle-btn" id="btn-grid" data-i18n="floorGrid">Floor / Grid</button>
+        </div>
+
+        <div class="pbr-inspector" id="pbr-inspector">
+          <div class="pbr-header">
+            <span data-i18n="pbrInspector">Shader / PBR Pass</span>
+            <span class="pbr-badge" id="pbr-mode-label">Clay + Wire</span>
+          </div>
+          <input type="range" id="pbr-slider" min="0" max="5" step="1" value="0" aria-label="PBR Map Inspector">
+          <div class="pbr-ticks" id="pbr-ticks">
+            <button type="button" class="pbr-tick active" data-pass="0">Clay</button>
+            <button type="button" class="pbr-tick" data-pass="1">PBR</button>
+            <button type="button" class="pbr-tick" data-pass="2">Alb</button>
+            <button type="button" class="pbr-tick" data-pass="3">Nrm</button>
+            <button type="button" class="pbr-tick" data-pass="4">Rgh</button>
+            <button type="button" class="pbr-tick" data-pass="5">Met</button>
+          </div>
+          <div class="pbr-wire-row">
+            <span data-i18n="wireOverlay">Black Wire Overlay</span>
+            <button type="button" class="pbr-wire-pill active" id="btn-wire-overlay">ON</button>
+          </div>
         </div>
       </div>
 
@@ -367,7 +399,8 @@
         artistKicker:"THE ARTIST BEHIND THE ASSETS", artistBio:"I am a 3D artist and technical artist specializing in character creation, rigging, and animation for games and interactive experiences. I combine an artistic eye with a technical approach to create assets that not only look great, but also work reliably within a production pipeline.",
         workTogether:"Let's work together ↗", loading:"Loading", staticPose:"Static pose (no embedded animation clips)",
         noShapeKeys:"No shape keys found in this asset", missingModel:"was not found in the repository root.",
-        checkRoot:"Make sure the file is located in the repository root.", showRigAria:"Show Rig / Bones"
+        checkRoot:"Make sure the file is located in the repository root.", showRigAria:"Show Rig / Bones",
+        pbrInspector:"Shader / PBR Pass", wireOverlay:"Black Wire Overlay"
       },
       es: {
         navServices:"Servicios", navAbout:"Sobre mí", navCommission:"Solicitar presupuesto",
@@ -388,7 +421,8 @@
         artistKicker:"EL ARTISTA DETRÁS DE LOS ASSETS", artistBio:"Soy artista 3D y technical artist especializado en creación de personajes, rigging y animación para videojuegos y experiencias interactivas. Combino una visión artística con un enfoque técnico para crear assets que no solo se vean bien, sino que también funcionen de forma fiable dentro de un pipeline de producción.",
         workTogether:"Trabajemos juntos ↗", loading:"Cargando", staticPose:"Pose estática (sin clips de animación integrados)",
         noShapeKeys:"Este asset no contiene Shape Keys", missingModel:"no se encontró en la raíz del repositorio.",
-        checkRoot:"Verifica que el archivo esté ubicado en la raíz del repositorio.", showRigAria:"Mostrar rig / huesos"
+        checkRoot:"Verifica que el archivo esté ubicado en la raíz del repositorio.", showRigAria:"Mostrar rig / huesos",
+        pbrInspector:"Pase Shader / PBR", wireOverlay:"Malla negra superpuesta"
       }
     };
     let currentLanguage = 'en';
@@ -545,7 +579,230 @@
     let mixer = null;
     let activeAction = null;
     let isWireframe = false;
+    let inspectPass = 0; // 0: Clay, 1: Final PBR, 2: Albedo, 3: Normals, 4: Roughness, 5: Metalness
+    let showWireOverlay = true;
     const clock = new THREE.Clock();
+
+    const PASS_META = [
+      { key: 'clay',      label: 'Clay + Wire',  defaultWire: true },
+      { key: 'pbr',       label: 'Final + Wire', defaultWire: true },
+      { key: 'albedo',    label: 'Albedo',       defaultWire: false },
+      { key: 'normals',   label: 'Normals',      defaultWire: false },
+      { key: 'roughness', label: 'Roughness',    defaultWire: false },
+      { key: 'metalness', label: 'Metalness',    defaultWire: false }
+    ];
+
+    const wireOverlayMat = new THREE.MeshBasicMaterial({
+      color: 0x0b0d12,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.72,
+      depthTest: true,
+      depthWrite: false
+    });
+
+    function buildChannelMaterial(origMat, channel, fallbackScalar, cacheKey) {
+      const tex = channel === 'g' ? origMat.roughnessMap : origMat.metalnessMap;
+      const factor = channel === 'g'
+        ? (typeof origMat.roughness === 'number' ? origMat.roughness : 1.0)
+        : (typeof origMat.metalness === 'number' ? origMat.metalness : 0.0);
+
+      if (!tex) {
+        const c = new THREE.Color().setScalar(Math.max(0, Math.min(1, factor)));
+        return new THREE.MeshBasicMaterial({
+          color: c,
+          side: origMat.side,
+          toneMapped: false,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex,
+        color: 0xffffff,
+        side: origMat.side,
+        toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1
+      });
+      const factorStr = factor.toFixed(4);
+      mat.customProgramCacheKey = () => `${cacheKey}-${factorStr}`;
+      mat.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+           diffuseColor.rgb = vec3(diffuseColor.${channel} * ${factorStr});`
+        );
+      };
+      return mat;
+    }
+
+    function createInspectMaterial(origMat, modeKey) {
+      if (!origMat) return origMat;
+      if (modeKey === 'pbr') return origMat;
+
+      if (modeKey === 'clay') {
+        return new THREE.MeshStandardMaterial({
+          color: 0xf1f2f5,
+          roughness: 0.8,
+          metalness: 0.0,
+          normalMap: origMat.normalMap || null,
+          normalScale: origMat.normalScale ? origMat.normalScale.clone() : new THREE.Vector2(1, 1),
+          side: origMat.side,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      if (modeKey === 'albedo') {
+        return new THREE.MeshBasicMaterial({
+          map: origMat.map || null,
+          color: origMat.color ? origMat.color.clone() : new THREE.Color(0xffffff),
+          transparent: !!origMat.transparent,
+          opacity: typeof origMat.opacity === 'number' ? origMat.opacity : 1.0,
+          alphaTest: origMat.alphaTest || 0,
+          side: origMat.side,
+          toneMapped: false,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      if (modeKey === 'normals') {
+        return new THREE.MeshNormalMaterial({
+          normalMap: origMat.normalMap || null,
+          normalScale: origMat.normalScale ? origMat.normalScale.clone() : new THREE.Vector2(1, 1),
+          side: origMat.side,
+          toneMapped: false,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1
+        });
+      }
+
+      if (modeKey === 'roughness') {
+        return buildChannelMaterial(origMat, 'g', 1.0, 'pbr-roughness');
+      }
+
+      if (modeKey === 'metalness') {
+        return buildChannelMaterial(origMat, 'b', 0.0, 'pbr-metalness');
+      }
+
+      return origMat;
+    }
+
+    function getOrCreateMeshMaterial(mesh, modeKey) {
+      const orig = mesh.userData.originalMaterial;
+      if (!orig || modeKey === 'pbr') return orig;
+      if (!mesh.userData.inspectMaterials) mesh.userData.inspectMaterials = {};
+      if (!mesh.userData.inspectMaterials[modeKey]) {
+        mesh.userData.inspectMaterials[modeKey] = Array.isArray(orig)
+          ? orig.map(m => createInspectMaterial(m, modeKey))
+          : createInspectMaterial(orig, modeKey);
+      }
+      return mesh.userData.inspectMaterials[modeKey];
+    }
+
+    function ensureWireOverlay(mesh) {
+      if (mesh.userData.wireOverlay) return mesh.userData.wireOverlay;
+      let overlay;
+      if (mesh.isSkinnedMesh && mesh.skeleton) {
+        overlay = new THREE.SkinnedMesh(mesh.geometry, wireOverlayMat);
+        overlay.bind(mesh.skeleton, mesh.bindMatrix);
+      } else {
+        overlay = new THREE.Mesh(mesh.geometry, wireOverlayMat);
+      }
+      if (mesh.morphTargetDictionary && mesh.morphTargetInfluences) {
+        overlay.morphTargetDictionary = mesh.morphTargetDictionary;
+        overlay.morphTargetInfluences = mesh.morphTargetInfluences;
+      }
+      overlay.userData.isWireOverlay = true;
+      overlay.castShadow = false;
+      overlay.receiveShadow = false;
+      overlay.frustumCulled = false;
+      overlay.renderOrder = 2;
+      mesh.add(overlay);
+      mesh.userData.wireOverlay = overlay;
+      return overlay;
+    }
+
+    function updateInspectorUI() {
+      const inspectorEl = document.getElementById('pbr-inspector');
+      const sliderEl = document.getElementById('pbr-slider');
+      const labelEl = document.getElementById('pbr-mode-label');
+      const wirePill = document.getElementById('btn-wire-overlay');
+      const meta = PASS_META[inspectPass] || PASS_META[0];
+
+      inspectorEl.classList.toggle('open', isWireframe);
+      sliderEl.value = String(inspectPass);
+
+      const baseLabel = meta.label.replace(' + Wire', '');
+      labelEl.textContent = showWireOverlay ? `${baseLabel} + Wire` : baseLabel;
+
+      wirePill.classList.toggle('active', showWireOverlay);
+      wirePill.textContent = showWireOverlay ? 'ON' : 'OFF';
+
+      document.querySelectorAll('#pbr-ticks .pbr-tick').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.pass) === inspectPass);
+      });
+    }
+
+    function applyViewportDisplayMode() {
+      updateInspectorUI();
+      if (!currentModel) return;
+
+      const meta = PASS_META[inspectPass] || PASS_META[0];
+      const meshes = [];
+      currentModel.traverse(c => {
+        if (c.isMesh && !c.userData.isWireOverlay) meshes.push(c);
+      });
+
+      meshes.forEach(mesh => {
+        if (!mesh.userData.originalMaterial) {
+          mesh.userData.originalMaterial = mesh.material;
+        }
+        const orig = mesh.userData.originalMaterial;
+        const origArr = Array.isArray(orig) ? orig : [orig];
+
+        if (!isWireframe) {
+          mesh.material = orig;
+          origArr.forEach(m => {
+            if (m) {
+              m.wireframe = false;
+              m.polygonOffset = false;
+            }
+          });
+          if (mesh.userData.wireOverlay) mesh.userData.wireOverlay.visible = false;
+          return;
+        }
+
+        mesh.material = getOrCreateMeshMaterial(mesh, meta.key);
+        if (meta.key === 'pbr') {
+          origArr.forEach(m => {
+            if (m) {
+              m.wireframe = false;
+              m.polygonOffset = showWireOverlay;
+              if (showWireOverlay) {
+                m.polygonOffsetFactor = 1;
+                m.polygonOffsetUnits = 1;
+              }
+            }
+          });
+        }
+
+        if (showWireOverlay) {
+          const overlay = ensureWireOverlay(mesh);
+          overlay.visible = true;
+        } else if (mesh.userData.wireOverlay) {
+          mesh.userData.wireOverlay.visible = false;
+        }
+      });
+    }
 
     const dracoLoader = new DRACOLoader();
     dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
@@ -558,7 +815,15 @@
       if (currentModel) {
         scene.remove(currentModel);
         currentModel.traverse(obj => {
-          if (obj.geometry) obj.geometry.dispose();
+          if (obj.userData && obj.userData.inspectMaterials) {
+            Object.values(obj.userData.inspectMaterials).forEach(mat => {
+              if (Array.isArray(mat)) mat.forEach(m => m && m.dispose && m.dispose());
+              else if (mat && mat.dispose) mat.dispose();
+            });
+          }
+          if (obj.geometry && (!obj.userData || !obj.userData.isWireOverlay)) {
+            obj.geometry.dispose();
+          }
         });
         currentModel = null;
       }
@@ -601,13 +866,10 @@
       const morphTargets = [];
 
       model.traverse(child => {
-        if (child.isMesh) {
+        if (child.isMesh && !child.userData.isWireOverlay) {
           child.castShadow = true;
           child.receiveShadow = true;
-          if (child.material) {
-            const mats = Array.isArray(child.material) ? child.material : [child.material];
-            mats.forEach(m => { m.wireframe = isWireframe; });
-          }
+          child.userData.originalMaterial = child.material;
           const geom = child.geometry;
           if (geom) {
             totalVerts += geom.attributes.position ? geom.attributes.position.count : 0;
@@ -625,6 +887,7 @@
       });
 
       scene.add(model);
+      applyViewportDisplayMode();
 
       // Skeleton Helper
       skeletonHelper = new THREE.SkeletonHelper(model);
@@ -807,15 +1070,31 @@
     document.getElementById('btn-wireframe').onclick = function() {
       isWireframe = !isWireframe;
       this.classList.toggle('active', isWireframe);
-      if (currentModel) {
-        currentModel.traverse(c => {
-          if (c.isMesh && c.material) {
-            const mats = Array.isArray(c.material) ? c.material : [c.material];
-            mats.forEach(m => { m.wireframe = isWireframe; });
-          }
-        });
+      if (isWireframe) {
+        inspectPass = 0;
+        showWireOverlay = true;
       }
+      applyViewportDisplayMode();
     };
+
+    document.getElementById('pbr-slider').addEventListener('input', e => {
+      inspectPass = Number(e.target.value);
+      showWireOverlay = PASS_META[inspectPass].defaultWire;
+      applyViewportDisplayMode();
+    });
+
+    document.querySelectorAll('#pbr-ticks .pbr-tick').forEach(btn => {
+      btn.addEventListener('click', () => {
+        inspectPass = Number(btn.dataset.pass);
+        showWireOverlay = PASS_META[inspectPass].defaultWire;
+        applyViewportDisplayMode();
+      });
+    });
+
+    document.getElementById('btn-wire-overlay').addEventListener('click', () => {
+      showWireOverlay = !showWireOverlay;
+      applyViewportDisplayMode();
+    });
 
     document.getElementById('btn-skeleton').onclick = function() {
       this.classList.toggle('active');
