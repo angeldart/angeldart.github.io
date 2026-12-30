@@ -469,14 +469,14 @@
      */
     const PORTFOLIO_MODELS = [
       {
+        name: "Rumi",
+        file: "Rumi.glb",
+        tag: "Rig + Anim + Keys"
+      },
+      {
         name: "Wanderer & Bird",
         file: "Wanderer.glb",
         tag: "Rig + 7 Anims"
-      },
-      {
-        name: "Yami Witch",
-        file: "Yamiwitch.glb?v=3",
-        tag: "52 ARKit Keys"
       },
       {
         name: "Yahora",
@@ -484,19 +484,19 @@
         tag: "Floating + Keys"
       },
       {
+        name: "Yami Witch",
+        file: "Yamiwitch.glb?v=3",
+        tag: "52 ARKit Keys"
+      },
+      {
         name: "Buchito",
         file: "Buchito.glb",
         tag: "Full Anim"
       },
       {
-        name: "Calicho",
-        file: "Calicho.glb",
-        tag: "3D Character"
-      },
-      {
-        name: "Baki Stylized Cat",
-        file: "baki.glb",
-        tag: "Jumping Anim"
+        name: "Ruby Gillman",
+        file: "RubyGillman.glb",
+        tag: "Rig + PBR"
       }
     ];
 
@@ -507,7 +507,7 @@
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.05, 100);
-    camera.position.set(0, 1.4, 3.4);
+    camera.position.set(0, 1.3, 2.72);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setSize(container.clientWidth, container.clientHeight);
