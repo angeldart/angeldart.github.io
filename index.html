@@ -272,6 +272,7 @@
           <button class="toggle-btn" id="btn-skeleton" data-i18n="showRig">Show Rig / Bones</button>
           <button class="toggle-btn active" id="btn-autorotate" data-i18n="autoRotate">Auto Rotate</button>
           <button class="toggle-btn" id="btn-grid" data-i18n="floorGrid">Floor / Grid</button>
+          <button class="toggle-btn" id="btn-ao" data-i18n="ambientOcclusion" style="grid-column: 1 / -1;">Ambient Occlusion (GTAO)</button>
         </div>
 
         <div class="pbr-inspector" id="pbr-inspector">
@@ -400,7 +401,7 @@
         workTogether:"Let's work together ↗", loading:"Loading", staticPose:"Static pose (no embedded animation clips)",
         noShapeKeys:"No shape keys found in this asset", missingModel:"was not found in the repository root.",
         checkRoot:"Make sure the file is located in the repository root.", showRigAria:"Show Rig / Bones",
-        pbrInspector:"Shader / PBR Pass", wireOverlay:"Black Wire Overlay"
+        pbrInspector:"Shader / PBR Pass", wireOverlay:"Black Wire Overlay", ambientOcclusion:"Ambient Occlusion (GTAO)"
       },
       es: {
         navServices:"Servicios", navAbout:"Sobre mí", navCommission:"Solicitar presupuesto",
@@ -422,7 +423,7 @@
         workTogether:"Trabajemos juntos ↗", loading:"Cargando", staticPose:"Pose estática (sin clips de animación integrados)",
         noShapeKeys:"Este asset no contiene Shape Keys", missingModel:"no se encontró en la raíz del repositorio.",
         checkRoot:"Verifica que el archivo esté ubicado en la raíz del repositorio.", showRigAria:"Mostrar rig / huesos",
-        pbrInspector:"Pase Shader / PBR", wireOverlay:"Malla negra superpuesta"
+        pbrInspector:"Pase Shader / PBR", wireOverlay:"Malla negra superpuesta", ambientOcclusion:"Oclusión ambiental (GTAO)"
       }
     };
     let currentLanguage = 'en';
@@ -458,6 +459,10 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
     /**
      * TUS 6 MODELOS SINCRONIZADOS CON LOS NOMBRES EXACTOS DE TU REPO
@@ -510,15 +515,58 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.02;
     container.appendChild(renderer.domElement);
 
-    // Studio IBL (soft global illumination & clean metallic reflections without external HDR)
+    // Studio IBL (balanced so metals gleam without flattening skin/cloth shadows)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.78;
+    scene.environmentIntensity = 0.48;
     pmremGenerator.dispose();
+
+    // Post-processing: lightweight GTAO (Ambient Occlusion), ON by default on desktop, OFF on mobile
+    let useAO = window.innerWidth > 820;
+    const composerRT = new THREE.WebGLRenderTarget(
+      Math.max(1, container.clientWidth),
+      Math.max(1, container.clientHeight),
+      { type: THREE.HalfFloatType, samples: 4 }
+    );
+    const composer = new EffectComposer(renderer, composerRT);
+    composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    composer.setSize(container.clientWidth, container.clientHeight);
+
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    const gtaoPass = new GTAOPass(scene, camera, container.clientWidth, container.clientHeight);
+    gtaoPass.output = GTAOPass.OUTPUT.Default;
+    gtaoPass.blendIntensity = 0.85;
+    gtaoPass.updateGtaoMaterial({
+      radius: 0.22,
+      distanceExponent: 1.5,
+      thickness: 1.2,
+      scale: 1.15,
+      samples: 12,
+      distanceFallOff: 1.0,
+      screenSpaceRadius: false
+    });
+    gtaoPass.updatePdMaterial({
+      lumaPhi: 10,
+      depthPhi: 2,
+      normalPhi: 3,
+      radius: 4,
+      radiusExponent: 1,
+      rings: 2,
+      samples: 12
+    });
+    composer.addPass(gtaoPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    const btnAo = document.getElementById('btn-ao');
+    if (btnAo) btnAo.classList.toggle('active', useAO);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -529,38 +577,39 @@
     controls.minDistance = 0.6;
     controls.maxDistance = 12;
 
-    // Studio 3-point lighting + soft hemisphere bounce
-    const hemiLight = new THREE.HemisphereLight(0xeaf2ff, 0x5c4d42, 0.95);
+    // Studio 3-point lighting + subtle hemisphere bounce for strong sculpted volume
+    const hemiLight = new THREE.HemisphereLight(0xdce8ff, 0x2b2420, 0.38);
     scene.add(hemiLight);
 
-    // Key light: 3/4 front-right, neutral-warm
-    const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.6);
-    keyLight.position.set(3.2, 4.2, 3.8);
+    // Key light: 3/4 front-right, neutral-warm with tight self-shadow frustum
+    const keyLight = new THREE.DirectionalLight(0xfff4e4, 2.85);
+    keyLight.position.set(2.8, 4.4, 3.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 0.5;
-    keyLight.shadow.camera.far = 15;
-    keyLight.shadow.camera.left = -3;
-    keyLight.shadow.camera.right = 3;
-    keyLight.shadow.camera.top = 3;
-    keyLight.shadow.camera.bottom = -1;
-    keyLight.shadow.bias = -0.0003;
-    keyLight.shadow.normalBias = 0.02;
+    keyLight.shadow.camera.far = 12;
+    keyLight.shadow.camera.left = -1.8;
+    keyLight.shadow.camera.right = 1.8;
+    keyLight.shadow.camera.top = 2.4;
+    keyLight.shadow.camera.bottom = -0.3;
+    keyLight.shadow.bias = -0.0002;
+    keyLight.shadow.normalBias = 0.005;
+    keyLight.shadow.radius = 3;
     scene.add(keyLight);
 
-    // Fill light: soft warm wrap on the shadow side
-    const fillLight = new THREE.DirectionalLight(0xffdfc2, 1.1);
-    fillLight.position.set(-3.8, 1.8, 2.6);
+    // Fill light: soft warm wrap on the shadow side (kept subtle to preserve contrast)
+    const fillLight = new THREE.DirectionalLight(0xffd9b8, 0.55);
+    fillLight.position.set(-3.5, 1.6, 2.4);
     scene.add(fillLight);
 
     // Primary rim light: crisp cool blue backlight for silhouette separation
-    const rimLight1 = new THREE.DirectionalLight(0x6cb4ff, 2.8);
-    rimLight1.position.set(-2.5, 3.2, -3.8);
+    const rimLight1 = new THREE.DirectionalLight(0x5ea8ff, 2.9);
+    rimLight1.position.set(-2.4, 3.1, -3.6);
     scene.add(rimLight1);
 
     // Subtle secondary rim light on the opposite rear edge
-    const rimLight2 = new THREE.DirectionalLight(0x9ad8ff, 1.0);
-    rimLight2.position.set(3.4, 2.2, -3.2);
+    const rimLight2 = new THREE.DirectionalLight(0x8fd0ff, 0.85);
+    rimLight2.position.set(3.2, 2.1, -3.0);
     scene.add(rimLight2);
 
     // Shadow-catching floor and grid
@@ -1116,10 +1165,18 @@
       this.classList.toggle('active', gridHelper.visible);
     };
 
+    document.getElementById('btn-ao').onclick = function() {
+      useAO = !useAO;
+      this.classList.toggle('active', useAO);
+    };
+
     window.addEventListener('resize', () => {
-      camera.aspect = container.clientWidth / container.clientHeight;
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
     });
 
     function animate() {
@@ -1127,7 +1184,12 @@
       const delta = clock.getDelta();
       if (mixer) mixer.update(delta);
       controls.update();
-      renderer.render(scene, camera);
+      const isFlatMapPass = isWireframe && inspectPass >= 2;
+      if (useAO && !isFlatMapPass) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     }
 
     loadModelByUrl(PORTFOLIO_MODELS[0].file, PORTFOLIO_MODELS[0].name);
