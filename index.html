@@ -464,19 +464,9 @@
      */
     const PORTFOLIO_MODELS = [
       {
-        name: "Rumi",
-        file: "Rumi.glb",
-        tag: "Rig + Anim + Keys"
-      },
-      {
         name: "Wanderer & Bird",
         file: "Wanderer.glb",
         tag: "Rig + 7 Anims"
-      },
-      {
-        name: "Yahora",
-        file: "Yahora.glb?v=2",
-        tag: "Rig + Anim"
       },
       {
         name: "Yami Witch",
@@ -484,14 +474,24 @@
         tag: "52 ARKit Keys"
       },
       {
+        name: "Yahora",
+        file: "Yahora.glb",
+        tag: "Floating + Keys"
+      },
+      {
         name: "Buchito",
         file: "Buchito.glb",
         tag: "Full Anim"
       },
       {
-        name: "Ruby Gillman",
-        file: "RubyGillman.glb",
-        tag: "Rig + PBR"
+        name: "Calicho",
+        file: "Calicho.glb",
+        tag: "3D Character"
+      },
+      {
+        name: "Baki Stylized Cat",
+        file: "baki.glb",
+        tag: "Jumping Anim"
       }
     ];
 
@@ -502,7 +502,7 @@
     const scene = new THREE.Scene();
 
     const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.05, 100);
-    camera.position.set(0, 1.3, 2.72);
+    camera.position.set(0, 1.4, 3.4);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
     renderer.setSize(container.clientWidth, container.clientHeight);
@@ -510,14 +510,14 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.92;
+    renderer.toneMappingExposure = 1.05;
     container.appendChild(renderer.domElement);
 
     // Studio IBL (soft global illumination & clean metallic reflections without external HDR)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environmentIntensity = 0.62;
+    scene.environmentIntensity = 0.78;
     pmremGenerator.dispose();
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -530,11 +530,11 @@
     controls.maxDistance = 12;
 
     // Studio 3-point lighting + soft hemisphere bounce
-    const hemiLight = new THREE.HemisphereLight(0xeaf2ff, 0x5c4d42, 0.76);
+    const hemiLight = new THREE.HemisphereLight(0xeaf2ff, 0x5c4d42, 0.95);
     scene.add(hemiLight);
 
     // Key light: 3/4 front-right, neutral-warm
-    const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.08);
+    const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.6);
     keyLight.position.set(3.2, 4.2, 3.8);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
@@ -549,17 +549,17 @@
     scene.add(keyLight);
 
     // Fill light: soft warm wrap on the shadow side
-    const fillLight = new THREE.DirectionalLight(0xffdfc2, 0.88);
+    const fillLight = new THREE.DirectionalLight(0xffdfc2, 1.1);
     fillLight.position.set(-3.8, 1.8, 2.6);
     scene.add(fillLight);
 
     // Primary rim light: crisp cool blue backlight for silhouette separation
-    const rimLight1 = new THREE.DirectionalLight(0x6cb4ff, 2.24);
+    const rimLight1 = new THREE.DirectionalLight(0x6cb4ff, 2.8);
     rimLight1.position.set(-2.5, 3.2, -3.8);
     scene.add(rimLight1);
 
     // Subtle secondary rim light on the opposite rear edge
-    const rimLight2 = new THREE.DirectionalLight(0x9ad8ff, 0.8);
+    const rimLight2 = new THREE.DirectionalLight(0x9ad8ff, 1.0);
     rimLight2.position.set(3.4, 2.2, -3.2);
     scene.add(rimLight2);
 
